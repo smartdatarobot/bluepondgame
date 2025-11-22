@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bluepond Dive</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #2c3e50; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none; 
+        }
+
+        #gameContainer {
+            position: relative;
+            /* Standaard instellingen (Desktop) */
+            width: 100%;
+            max-width: 1000px; 
+            height: 100%;
+            max-height: 600px; /* Beperk hoogte op desktop voor breedbeeld effect */
+            
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            background: linear-gradient(to bottom, #e0f7fa 0%, #b2ebf2 100%);
+            overflow: hidden;
+            outline: none;
+        }
+
+        /* Mobiele specifieke stijlen */
+        @media (max-width: 768px) {
+            #gameContainer {
+                max-width: 100%;
+                max-height: 100%;
+                border-radius: 0;
+            }
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #uiLayer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        #topBar {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+            align-items: flex-start;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        #scoreContainer {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            margin-right: auto;
+        }
+
+        #scoreDisplay {
+            font-size: 24px;
+            font-weight: bold;
+            color: #005ea9;
+            text-shadow: 1px 1px 0px rgba(255,255,255,0.5);
+        }
+
+        #highscoreDisplay {
+            font-size: 16px;
+            font-weight: bold;
+            color: #7F8183;
+            margin-top: 5px;
+        }
+
+        #timersContainer {
+            display: flex;
+            gap: 10px;
+        }
+
+        .timer-box {
+            font-size: 20px; /* Iets kleiner voor mobiel */
+            font-weight: bold;
+            text-shadow: 1px 1px 0px rgba(0,0,0,0.1);
+            display: none; 
+            background: rgba(255,255,255,0.6);
+            padding: 5px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        @media (min-width: 600px) {
+            .timer-box {
+                font-size: 28px;
+                padding: 5px 15px;
+            }
+        }
+
+        #starTimerDisplay {
+            color: #FFD700; 
+            border: 2px solid #FFD700;
+        }
+
+        #speedTimerDisplay {
+            color: #00BCD4; 
+            border: 2px solid #00BCD4;
+        }
+
+        #startScreen, #gameOverScreen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid #005ea9;
+            pointer-events: auto;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 80%;
+            max-width: 400px;
+        }
+
+        h1 {
+            color: #005ea9;
+            margin: 0 0 10px 0;
+            font-size: 28px;
+        }
+
+        p {
+            color: #7F8183;
+            margin: 0 0 20px 0;
+            font-size: 16px;
+            line-height: 1.4;
+        }
+
+        button {
+            background-color: #005ea9;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        button:hover {
+            background-color: #00447a;
+            transform: scale(1.05);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        /* Stijl voor de fullscreen knop */
+        #fullscreenBtn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: rgba(255, 255, 255, 0.7);
+            color: #005ea9;
+            border: 2px solid #005ea9;
+            padding: 8px 15px;
+            font-size: 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            z-index: 100; /* Bovenop alles */
+            font-weight: bold;
+            pointer-events: auto;
+            transition: all 0.2s;
+        }
+
+        #fullscreenBtn:hover {
+            background-color: #fff;
+            transform: scale(1.05);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- UI Overlay -->
+    <div id="uiLayer">
+        <div id="topBar">
+            <div id="scoreContainer">
+                <div id="scoreDisplay">Score: 0</div>
+                <div id="highscoreDisplay">Beste: 0</div>
+            </div>
+            <div id="timersContainer">
+                <div id="speedTimerDisplay" class="timer-box">⚡ 3</div>
+                <div id="starTimerDisplay" class="timer-box">★ 10</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fullscreen Knop (Alleen zichtbaar op startscherm) -->
+    <button id="fullscreenBtn">⛶ Volledig Scherm</button>
+
+    <!-- Start Scherm -->
+    <div id="startScreen">
+        <!-- Aangepaste Titel Kleuren -->
+        <h1><span style="color: #005ea9">Blue</span><span style="color: #7F8183">pond</span> Dive</h1>
+        <p>Druk op <strong>Spatie</strong> of <strong>Tik</strong> om te zwemmen. Ontwijk zeewier.</p>
+        <p><span style="color: #FFD700; font-size: 1.2em;">★</span> = Onsterfelijk | 🌀 = Turbo Snelheid</p>
+        <p style="font-size: 14px; color: #999;">Pas op voor de inktvis! 🦑</p>
+        <button id="startBtn">Start Spel</button>
+    </div>
+
+    <!-- Game Over Scherm -->
+    <div id="gameOverScreen" class="hidden">
+        <h1 style="color: #d32f2f;">Game Over</h1>
+        <!-- Highscore GROOT -->
+        <p id="finalHighscore" style="font-size: 28px; font-weight: bold; color: #005ea9; margin-bottom: 10px;">Beste Score: 0</p>
+        <!-- Laatste score KLEIN -->
+        <p id="finalScore" style="font-size: 16px; color: #7F8183; margin-top: 0;">Laatste Score: 0</p>
+        <button id="restartBtn">Opnieuw</button>
+    </div>
+</div>
+
+<script>
+    // --- CONFIGURATIE & ASSETS ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const gameContainer = document.getElementById('gameContainer');
+    
+    // Spel Constanten
+    const GRAVITY = 0.4;
+    const JUMP_STRENGTH = -7;
+    const BASE_SPEED = 3.5; 
+    let currentGameSpeed = BASE_SPEED; 
+
+    const STAR_DURATION = 10000; 
+    const SPEED_DURATION = 3000; 
+    
+    // Kleuren
+    const COLOR_BLUE_FISH = '#005ea9'; 
+    const COLOR_GREY_FISH = '#7F8183';
+    const COLOR_SEAWEED_LIGHT = '#8bc34a';
+    const COLOR_SEAWEED_DARK = '#558b2f';
+    const COLOR_STAR = '#FFD700';
+
+    // --- ENTITEITEN DEFINITIES ---
+
+    const player = {
+        x: 100,
+        y: 200,
+        width: 60, 
+        height: 45, 
+        velocity: 0,
+        
+        reset: function() {
+            this.y = canvas.height / 2 - this.height / 2;
+            this.velocity = 0;
+        },
+
+        update: function() {
+            this.velocity += GRAVITY;
+            this.y += this.velocity;
+
+            if (this.y < 0) {
+                this.y = 0;
+                this.velocity = 0;
+                // Botsing Plafond
+                gameOver(this.x + this.width/2, 0);
+            }
+
+            if (this.y + this.height > canvas.height) {
+                this.y = canvas.height - this.height;
+                // Botsing Vloer
+                gameOver(this.x + this.width/2, canvas.height);
+            }
+        },
+
+        draw: function() {
+            ctx.save();
+            ctx.translate(this.x + this.width/2, this.y + this.height/2);
+            let rotation = Math.min(Math.PI / 4, Math.max(-Math.PI / 4, (this.velocity * 0.1)));
+            ctx.rotate(rotation);
+
+            const currentColor = isInvincible ? COLOR_GREY_FISH : COLOR_BLUE_FISH;
+
+            if (useSprites && blueFishSprite.complete) {
+                ctx.drawImage(blueFishSprite, -this.width/2, -this.height/2, this.width, this.height);
+            } else {
+                const scaleX = this.width / 133;
+                const scaleY = this.height / 99;
+                ctx.scale(scaleX, scaleY);
+                ctx.translate(-133/2, -99/2);
+                drawCustomFish(ctx, currentColor);
+            }
+            ctx.restore();
+        }
+    };
+
+    const companion = {
+        x: 50, 
+        y: 200,
+        width: 40,
+        height: 30,
+        
+        update: function() {
+            this.y += (player.y - this.y) * 0.1;
+        },
+
+        draw: function() {
+            ctx.save();
+            ctx.translate(this.x + this.width/2, this.y + this.height/2);
+            let rotation = Math.min(Math.PI / 4, Math.max(-Math.PI / 4, (player.velocity * 0.1)));
+            ctx.rotate(rotation);
+
+            const currentColor = isInvincible ? COLOR_BLUE_FISH : COLOR_GREY_FISH;
+
+            if (useSprites && greyFishSprite.complete) {
+                ctx.drawImage(greyFishSprite, -this.width/2, -this.height/2, this.width, this.height);
+            } else {
+                const scaleX = this.width / 133;
+                const scaleY = this.height / 99;
+                ctx.scale(scaleX, scaleY);
+                ctx.translate(-133/2, -99/2);
+                drawCustomFish(ctx, currentColor);
+            }
+            ctx.restore();
+        }
+    };
+
+    // --- FUNCTIES VOOR SCHERM GROOTTE & FULLSCREEN ---
+    function resizeCanvas() {
+        canvas.width = gameContainer.clientWidth;
+        canvas.height = gameContainer.clientHeight;
+        
+        if (player && companion && !isPlaying && !isGameOver) {
+            player.y = canvas.height / 2 - player.height / 2;
+            companion.y = player.y;
+        }
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // Fullscreen Logic
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    fullscreenBtn.addEventListener('click', (e) => {
+        e.stopPropagation(); 
+        if (!document.fullscreenElement) {
+            gameContainer.requestFullscreen().catch(err => {
+                console.log(`Error attempting to enable full-screen mode: ${err.message}`);
+            });
+        } else {
+            document.exitFullscreen();
+        }
+    });
+
+
+    // --- SVG TEKENEN (VIS) ---
+    function drawCustomFish(ctx, color) {
+        ctx.fillStyle = color;
+
+        ctx.beginPath();
+        ctx.moveTo(30, 72);
+        ctx.bezierCurveTo(50, 40, 70, 30, 100, 30);
+        ctx.bezierCurveTo(120, 30, 130, 40, 130, 50);
+        ctx.bezierCurveTo(130, 60, 120, 70, 100, 72);
+        ctx.bezierCurveTo(70, 75, 50, 65, 30, 72);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(30, 72);
+        ctx.lineTo(18, 60);
+        ctx.quadraticCurveTo(8, 50, 15, 45);
+        ctx.quadraticCurveTo(25, 50, 30, 60);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(30, 72);
+        ctx.lineTo(18, 84);
+        ctx.quadraticCurveTo(8, 92, 15, 96);
+        ctx.quadraticCurveTo(25, 90, 30, 82);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(55, 63);
+        ctx.quadraticCurveTo(50, 75, 47, 80);
+        ctx.quadraticCurveTo(58, 77, 63, 71);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(110, 45, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    function drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius, color) {
+        let rot = Math.PI / 2 * 3;
+        let x = cx;
+        let y = cy;
+        let step = Math.PI / spikes;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - outerRadius);
+        for (let i = 0; i < spikes; i++) {
+            x = cx + Math.cos(rot) * outerRadius;
+            y = cy + Math.sin(rot) * outerRadius;
+            ctx.lineTo(x, y);
+            rot += step;
+
+            x = cx + Math.cos(rot) * innerRadius;
+            y = cy + Math.sin(rot) * innerRadius;
+            ctx.lineTo(x, y);
+            rot += step;
+        }
+        ctx.lineTo(cx, cy - outerRadius);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.shadowColor = "white";
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+    }
+
+    const useSprites = false; 
+    const blueFishSprite = new Image();
+    blueFishSprite.src = 'logo_blue_fish.png'; 
+    const greyFishSprite = new Image();
+    greyFishSprite.src = 'logo_grey_fish.png'; 
+
+    // --- SPELSTATUS ---
+    let frameCount = 0;
+    let framesSinceSpawn = 0; 
+    let score = 0;
+    let highscore = localStorage.getItem('bluepond_highscore') || 0;
+    
+    let isGameOver = false;
+    let isPlaying = false;
+    let animationId;
+    
+    let starModeEndTime = 0; 
+    let isInvincible = false;
+    
+    let speedModeEndTime = 0;
+    let isSpeedBoost = false;
+    
+    let hasSpawnedSquid = false;
+    
+    // Botsing punt
+    let collisionPoint = null;
+
+    document.getElementById('highscoreDisplay').innerText = "Beste: " + highscore;
+
+    class Bubble {
+        constructor() {
+            this.x = canvas.width;
+            this.y = Math.random() * (canvas.height - 50) + 50;
+            this.radius = Math.random() * 8 + 8; 
+            this.speed = currentGameSpeed * (0.8 + Math.random() * 0.4); 
+            this.floatSpeed = Math.random() * 0.5 + 0.2; 
+            this.markedForDeletion = false;
+        }
+
+        update() {
+            this.x -= (currentGameSpeed * (0.8 + 0.2)); 
+            this.y -= this.floatSpeed;
+
+            if (this.x + this.radius < 0 || this.y + this.radius < 0) {
+                this.markedForDeletion = true;
+            }
+
+            const playerCenterX = player.x + player.width / 2;
+            const playerCenterY = player.y + player.height / 2;
+            const playerRadius = (player.width + player.height) / 4;
+
+            const dx = playerCenterX - this.x;
+            const dy = playerCenterY - this.y;
+            const distance = Math.sqrt(dx*dx + dy*dy);
+
+            if (distance < playerRadius + this.radius) {
+                score++;
+                document.getElementById('scoreDisplay').innerText = "Score: " + score;
+                this.markedForDeletion = true;
+            }
+        }
+
+        draw() {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(this.x - this.radius/3, this.y - this.radius/3, this.radius/4, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    class Star {
+        constructor() {
+            this.x = canvas.width;
+            this.y = Math.random() * (canvas.height - 100) + 50;
+            this.size = 20;
+            this.markedForDeletion = false;
+            this.floatOffset = Math.random() * Math.PI * 2;
+        }
+
+        update() {
+            this.x -= currentGameSpeed; 
+            this.floatOffset += 0.1;
+            this.y += Math.sin(this.floatOffset) * 0.5; 
+
+            if (this.x + this.size < 0) this.markedForDeletion = true;
+
+            const dx = player.x + player.width/2 - this.x;
+            const dy = player.y + player.height/2 - this.y;
+            const distance = Math.sqrt(dx*dx + dy*dy);
+
+            if (distance < player.width/2 + this.size) {
+                activateStarMode();
+                this.markedForDeletion = true;
+            }
+        }
+
+        draw() {
+            drawStar(ctx, this.x, this.y, 5, this.size, this.size/2, COLOR_STAR);
+        }
+    }
+
+    class Whirlpool {
+        constructor() {
+            this.x = canvas.width;
+            this.y = Math.random() * (canvas.height - 100) + 50;
+            this.size = 30; 
+            this.markedForDeletion = false;
+            this.rotation = 0;
+        }
+
+        update() {
+            this.x -= currentGameSpeed;
+            this.rotation += 0.1;
+
+            if (this.x + this.size < 0) this.markedForDeletion = true;
+
+            const dx = player.x + player.width/2 - this.x;
+            const dy = player.y + player.height/2 - this.y;
+            const distance = Math.sqrt(dx*dx + dy*dy);
+
+            if (distance < player.width/2 + this.size/2) {
+                activateSpeedMode();
+                this.markedForDeletion = true;
+            }
+        }
+
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rotation);
+            ctx.font = "30px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("🌀", 0, 0);
+            ctx.restore();
+        }
+    }
+
+    class Squid {
+        constructor() {
+            this.x = canvas.width;
+            // Start op willekeurige Y binnen marges (50px van boven/onder)
+            this.y = Math.random() * (canvas.height - 100) + 50;
+            this.width = 35;
+            this.height = 45;
+            this.markedForDeletion = false;
+            
+            // Beweging
+            this.vy = 2; 
+            if (Math.random() < 0.5) this.vy = -2; 
+        }
+
+        update() {
+            this.x -= currentGameSpeed;
+            
+            // Op en neer bewegen
+            this.y += this.vy;
+
+            // Stuiteren tegen boven/onderkant
+            if (this.y <= 40 || this.y + this.height >= canvas.height - 40) {
+                this.vy *= -1; // Keer om
+            }
+
+            if (this.x + this.width < 0) {
+                this.markedForDeletion = true;
+            }
+
+            // Botsing met speler (alleen als niet onsterfelijk)
+            if (!isInvincible) {
+                const hitboxPadding = 8;
+                if (
+                    player.x + hitboxPadding < this.x + this.width &&
+                    player.x + player.width - hitboxPadding > this.x &&
+                    player.y + hitboxPadding < this.y + this.height &&
+                    player.y + player.height - hitboxPadding > this.y
+                ) {
+                    // Botsing met inktvis: Bereken exact middenpunt tussen speler en inktvis
+                    const midX = (player.x + player.width/2 + this.x + this.width/2) / 2;
+                    const midY = (player.y + player.height/2 + this.y + this.height/2) / 2;
+                    gameOver(midX, midY);
+                }
+            }
+        }
+
+        draw() {
+            ctx.save();
+            ctx.translate(this.x + this.width/2, this.y + this.height/2);
+            ctx.font = "40px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("🦑", 0, 0);
+            ctx.restore();
+        }
+    }
+
+    let obstacles = [];
+    let stars = [];
+    let bubbles = [];
+    let whirlpools = [];
+    let squids = [];
+
+    class Obstacle {
+        constructor() {
+            this.x = canvas.width;
+            this.width = 80; 
+            
+            // --- DYNAMISCHE MOEILIJKHEIDSGRAAD ---
+            const difficultyFactor = Math.min(score, 100) / 100;
+
+            // 1. Bepaal of we enkel of dubbel zeewier hebben
+            // Start: 10% kans op dubbel (dus 90% kans op enkel).
+            // Score 150+: 100% kans op dubbel.
+            // Linear verloop van score 0 tot 150.
+            const difficultyFactorForSides = Math.min(score, 150) / 150;
+            const doubleChance = 0.10 + (difficultyFactorForSides * 0.90);
+            
+            this.hasTop = true;
+            this.hasBottom = true;
+
+            if (Math.random() > doubleChance) {
+                // We tonen maar 1 kant. Willekeurig boven of onder.
+                if (Math.random() < 0.5) {
+                    this.hasTop = true;
+                    this.hasBottom = false;
+                } else {
+                    this.hasTop = false;
+                    this.hasBottom = true;
+                }
+            }
+
+            // 2. Dynamische Gap & Hoogte
+            const chanceOfNarrowGap = 0.05 + (difficultyFactor * 0.50);
+            const isNarrow = Math.random() < chanceOfNarrowGap;
+
+            let finalGap;
+            if (isNarrow) {
+                finalGap = 150 + Math.random() * 30;
+            } else {
+                finalGap = 230 + Math.random() * 40 - (difficultyFactor * 70);
+            }
+            this.gapHeight = finalGap;
+            this.minPipeHeight = 40; 
+            
+            let availableHeight = canvas.height - this.gapHeight - this.minPipeHeight;
+            if (availableHeight <= this.minPipeHeight) {
+                 availableHeight = this.minPipeHeight + 10; 
+            }
+
+            this.topHeight = Math.floor(Math.random() * (availableHeight - this.minPipeHeight + 1)) + this.minPipeHeight;
+            
+            this.bottomY = this.topHeight + this.gapHeight;
+            this.markedForDeletion = false;
+            this.passed = false;
+            
+            this.numLeaves = 3; 
+            this.topLeaves = [];
+            this.bottomLeaves = [];
+
+            for(let i=0; i<this.numLeaves; i++) {
+                this.topLeaves.push(this.createLeafData());
+                this.bottomLeaves.push(this.createLeafData());
+            }
+        }
+
+        createLeafData() {
+            return {
+                xOffset: (Math.random() - 0.5) * 25,
+                heightMod: 0.85 + Math.random() * 0.3,
+                widthMod: 0.7 + Math.random() * 0.4,
+                swayOffset: Math.random() * Math.PI * 2,
+                swaySpeed: 0.02 + Math.random() * 0.02
+            };
+        }
+
+        update() {
+            this.x -= currentGameSpeed;
+            
+            this.topLeaves.forEach(leaf => leaf.swayOffset += leaf.swaySpeed);
+            this.bottomLeaves.forEach(leaf => leaf.swayOffset += leaf.swaySpeed);
+
+            if (this.x + this.width < 0) {
+                this.markedForDeletion = true;
+            }
+            
+            if (!isInvincible) {
+                // FINETUNING HITBOXES - ULTRA PRECISION
+                const playerHitboxX = 15; 
+                const playerHitboxTop = 20; 
+                const playerHitboxBottom = 5; 
+
+                const obsHitboxMargin = 25; 
+                const obsVerticalForgiveness = 10;
+
+                // Bereken botsingspunt gecentreerd tussen vis en zeewier
+                // X: Midden tussen neus van vis en begin van zeewier
+                // Y: Midden van de vis (meest logische visuele punt)
+                const collisionX = (player.x + player.width + this.x) / 2;
+                const collisionY = player.y + player.height / 2;
+
+                // Alleen botsing checken als het obstakel daadwerkelijk bestaat
+                if (this.hasTop) {
+                    if (
+                        player.x + player.width - playerHitboxX > this.x + obsHitboxMargin &&
+                        player.x + playerHitboxX < this.x + this.width - obsHitboxMargin &&
+                        player.y + playerHitboxTop < this.topHeight - obsVerticalForgiveness
+                    ) {
+                        // Botsing met bovenste zeewier
+                        // Als we verticaal botsen (met plafond zeewier), pas Y iets aan naar boven
+                        gameOver(collisionX, Math.min(collisionY, this.topHeight));
+                    }
+                }
+
+                if (this.hasBottom) {
+                    if (
+                        player.x + player.width - playerHitboxX > this.x + obsHitboxMargin &&
+                        player.x + playerHitboxX < this.x + this.width - obsHitboxMargin &&
+                        player.y + player.height - playerHitboxBottom > this.bottomY + obsVerticalForgiveness
+                    ) {
+                        // Botsing met onderste zeewier
+                        // Als we verticaal botsen (met bodem zeewier), pas Y iets aan naar beneden
+                        gameOver(collisionX, Math.max(collisionY, this.bottomY));
+                    }
+                }
+            }
+
+            if (!this.passed && player.x > this.x + this.width) {
+                score++;
+                document.getElementById('scoreDisplay').innerText = "Score: " + score;
+                this.passed = true;
+            }
+        }
+
+        draw() {
+            if (isInvincible) ctx.globalAlpha = 0.5;
+            
+            const baseLeafWidth = this.width / this.numLeaves; 
+
+            if (this.hasTop) {
+                this.topLeaves.forEach(leaf => {
+                     const leafX = this.x + this.width/2 + leaf.xOffset - (baseLeafWidth*leaf.widthMod)/2;
+                     const leafHeight = this.topHeight * leaf.heightMod;
+                     this.drawLushSeaweed(leafX, 0, baseLeafWidth * leaf.widthMod, leafHeight, true, leaf.swayOffset);
+                });
+            }
+
+            if (this.hasBottom) {
+                this.bottomLeaves.forEach(leaf => {
+                     const leafX = this.x + this.width/2 + leaf.xOffset - (baseLeafWidth*leaf.widthMod)/2;
+                     const baseBottomHeight = canvas.height - this.bottomY;
+                     const leafHeight = baseBottomHeight * leaf.heightMod;
+                     const adjustedStartY = canvas.height - leafHeight;
+                     this.drawLushSeaweed(leafX, adjustedStartY, baseLeafWidth * leaf.widthMod, leafHeight, false, leaf.swayOffset);
+                });
+            }
+
+            ctx.globalAlpha = 1.0; 
+        }
+
+        drawLushSeaweed(x, y, width, height, isTop, swayOffset) {
+            let gradient;
+            if(isTop) {
+                 gradient = ctx.createLinearGradient(x, y, x + width, y + height);
+            } else {
+                 gradient = ctx.createLinearGradient(x, y + height, x + width, y);
+            }
+            gradient.addColorStop(0, COLOR_SEAWEED_DARK);
+            gradient.addColorStop(0.5, COLOR_SEAWEED_LIGHT);
+            gradient.addColorStop(1, COLOR_SEAWEED_DARK);
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+
+            const steps = 20;
+            const stepHeight = height / steps;
+            
+            const startX = x + width / 2;
+            let startY = isTop ? y : y + height; 
+            
+            ctx.moveTo(startX - width * 0.4, startY);
+
+            for (let i = 0; i <= steps; i++) {
+                let currentY;
+                let progress = i / steps; 
+                if (isTop) currentY = y + (i * stepHeight);
+                else currentY = (y + height) - (i * stepHeight);
+
+                let sway = Math.sin(swayOffset + (progress * 0.5)) * (progress * 25);
+                
+                let currentWidth = (width * 0.8) * (1 - progress);
+                if(currentWidth < 2) currentWidth = 2;
+
+                let currentX = startX + sway - (currentWidth / 2);
+                ctx.lineTo(currentX, currentY);
+            }
+
+            for (let i = steps; i >= 0; i--) {
+                let currentY;
+                let progress = i / steps;
+                if (isTop) currentY = y + (i * stepHeight);
+                else currentY = (y + height) - (i * stepHeight);
+
+                let sway = Math.sin(swayOffset + (progress * 0.5)) * (progress * 25);
+                let currentWidth = (width * 0.8) * (1 - progress);
+                if(currentWidth < 2) currentWidth = 2;
+
+                let currentX = startX + sway + (currentWidth / 2);
+                ctx.lineTo(currentX, currentY);
+            }
+
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.strokeStyle = "rgba(0,0,0,0.1)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+                let currentY;
+                let progress = i / steps;
+                if (isTop) currentY = y + (i * stepHeight);
+                else currentY = (y + height) - (i * stepHeight);
+                
+                let sway = Math.sin(swayOffset + (progress * 0.5)) * (progress * 25);
+                let currentX = startX + sway;
+                if (i===0) ctx.moveTo(currentX, currentY);
+                else ctx.lineTo(currentX, currentY);
+            }
+            ctx.stroke();
+        }
+    }
+
+    function activateStarMode() {
+        isInvincible = true;
+        starModeEndTime = Date.now() + STAR_DURATION;
+        document.getElementById('starTimerDisplay').style.display = "block";
+    }
+
+    function activateSpeedMode() {
+        isSpeedBoost = true;
+        currentGameSpeed = BASE_SPEED * 2; 
+        speedModeEndTime = Date.now() + SPEED_DURATION;
+        document.getElementById('speedTimerDisplay').style.display = "block";
+    }
+
+    function updateModes() {
+        const now = Date.now();
+
+        if (isInvincible) {
+            const remaining = Math.ceil((starModeEndTime - now) / 1000);
+            if (remaining > 0) {
+                document.getElementById('starTimerDisplay').innerText = "★ " + remaining;
+            } else {
+                isInvincible = false;
+                document.getElementById('starTimerDisplay').style.display = "none";
+            }
+        }
+
+        if (isSpeedBoost) {
+            const remaining = Math.ceil((speedModeEndTime - now) / 1000);
+            if (remaining > 0) {
+                document.getElementById('speedTimerDisplay').innerText = "⚡ " + remaining;
+            } else {
+                isSpeedBoost = false;
+                currentGameSpeed = BASE_SPEED; 
+                document.getElementById('speedTimerDisplay').style.display = "none";
+            }
+        }
+    }
+
+    function jump() {
+        if (!isPlaying) return;
+        player.velocity = JUMP_STRENGTH;
+    }
+
+    function handleInput(e) {
+        if (e.target.tagName === 'BUTTON') return;
+
+        if (e.type === 'keydown') {
+            if (e.code !== 'Space' && e.key !== ' ' && e.code !== 'ArrowUp') {
+                return; 
+            }
+            e.preventDefault(); 
+        }
+        
+        if (e.type === 'pointerdown') {
+             e.preventDefault();
+        }
+
+        if (isGameOver) {
+            // Doe niets als het Game Over is. 
+            // De speler MOET op de 'Opnieuw' knop klikken.
+            return;
+        } else if (isPlaying) {
+            jump();
+        } else {
+            startGame();
+        }
+    }
+
+    window.addEventListener('keydown', handleInput);
+    gameContainer.addEventListener('pointerdown', handleInput);
+
+    function startGame() {
+        document.getElementById('startScreen').classList.add('hidden');
+        document.getElementById('gameOverScreen').classList.add('hidden');
+        document.getElementById('fullscreenBtn').classList.add('hidden'); 
+        isPlaying = true;
+        isGameOver = false;
+        score = 0;
+        document.getElementById('scoreDisplay').innerText = "Score: 0";
+        
+        isInvincible = false;
+        isSpeedBoost = false;
+        currentGameSpeed = BASE_SPEED;
+        document.getElementById('starTimerDisplay').style.display = "none";
+        document.getElementById('speedTimerDisplay').style.display = "none";
+        
+        collisionPoint = null; // Reset collision punt
+        resizeCanvas();
+        
+        player.reset();
+        obstacles = [];
+        stars = [];
+        bubbles = []; 
+        whirlpools = [];
+        squids = [];
+        frameCount = 0;
+        framesSinceSpawn = 0; 
+        hasSpawnedSquid = false; 
+        window.focus();
+        gameLoop();
+    }
+
+    function resetGame() {
+        startGame();
+    }
+
+    // Aangepast: accepteert nu x en y voor collision punt
+    function gameOver(x, y) {
+        isGameOver = true;
+        isPlaying = false;
+        
+        // Sla collision punt op (of gebruik default vis-midden als fallback)
+        if (x !== undefined && y !== undefined) {
+            collisionPoint = {x: x, y: y};
+        } else {
+            collisionPoint = {x: player.x + player.width/2, y: player.y + player.height/2};
+        }
+        
+        if (score > highscore) {
+            highscore = score;
+            localStorage.setItem('bluepond_highscore', highscore);
+        }
+        
+        document.getElementById('highscoreDisplay').innerText = "Beste: " + highscore;
+        document.getElementById('finalHighscore').innerText = "Beste Score: " + highscore;
+
+        document.getElementById('gameOverScreen').classList.remove('hidden');
+        document.getElementById('finalScore').innerText = "Laatste Score: " + score;
+        cancelAnimationFrame(animationId);
+    }
+
+    function update() {
+        frameCount++;
+        
+        if(isSpeedBoost) {
+            framesSinceSpawn += 2;
+        } else {
+            framesSinceSpawn++;
+        }
+        
+        player.update();
+        companion.update();
+        updateModes(); 
+
+        const spawnDifficulty = Math.min(score, 100); 
+        const targetSpawnRate = Math.max(60, 120 - (spawnDifficulty * 0.6));
+        
+        if (framesSinceSpawn >= targetSpawnRate) {
+            obstacles.push(new Obstacle());
+            framesSinceSpawn = 0;
+            hasSpawnedSquid = false; 
+        }
+        
+        const squidSpawnThreshold = Math.floor(targetSpawnRate / 2);
+        
+        if (score >= 50 && !hasSpawnedSquid && framesSinceSpawn >= squidSpawnThreshold) {
+             hasSpawnedSquid = true; 
+             
+             if (Math.random() < 0.2) {
+                 const s1 = new Squid();
+                 squids.push(s1);
+                 
+                 if (score >= 100 && Math.random() < 0.3) {
+                     const s2 = new Squid();
+                     
+                     if (Math.abs(s2.y - s1.y) < 120) {
+                         if (s1.y < canvas.height / 2) {
+                             s2.y = s1.y + 150;
+                         } else {
+                             s2.y = s1.y - 150;
+                         }
+                         
+                         if (s2.y < 50) s2.y = 50;
+                         if (s2.y > canvas.height - 50) s2.y = canvas.height - 50;
+                     }
+                     
+                     squids.push(s2);
+                 }
+             }
+        }
+
+        if (frameCount % 1500 === 0 && !isInvincible) {
+            stars.push(new Star());
+        }
+
+        if (frameCount % 2000 === 0 && !isSpeedBoost) {
+            whirlpools.push(new Whirlpool());
+        }
+
+        if (frameCount % 180 === 0) {
+            bubbles.push(new Bubble());
+        }
+
+        obstacles.forEach(obstacle => obstacle.update());
+        obstacles = obstacles.filter(obs => !obs.markedForDeletion);
+
+        stars.forEach(star => star.update());
+        stars = stars.filter(star => !star.markedForDeletion);
+
+        bubbles.forEach(bubble => bubble.update());
+        bubbles = bubbles.filter(bubble => !bubble.markedForDeletion);
+
+        whirlpools.forEach(wp => wp.update());
+        whirlpools = whirlpools.filter(wp => !wp.markedForDeletion);
+        
+        squids.forEach(sq => sq.update());
+        squids = squids.filter(sq => !sq.markedForDeletion);
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        obstacles.forEach(obstacle => obstacle.draw());
+        stars.forEach(star => star.draw());
+        bubbles.forEach(bubble => bubble.draw());
+        whirlpools.forEach(wp => wp.draw());
+        squids.forEach(sq => sq.draw());
+        
+        companion.draw(); 
+        player.draw();    
+        
+        // Teken explosie als game over is en er een collision punt is
+        if (isGameOver && collisionPoint) {
+            ctx.save();
+            ctx.translate(collisionPoint.x, collisionPoint.y);
+            ctx.font = "60px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("💥", 0, 0);
+            ctx.restore();
+        }
+    }
+
+    function gameLoop() {
+        if (!isGameOver && isPlaying) {
+            update();
+            draw();
+            animationId = requestAnimationFrame(gameLoop);
+        } else if (isGameOver) {
+            // Blijf tekenen (voor de explosie) maar update niet meer
+            draw();
+        }
+    }
+
+    document.getElementById('startBtn').addEventListener('click', (e) => {
+        e.stopPropagation(); 
+        startGame();
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetGame();
+    });
+
+    function initialRender() {
+        resizeCanvas(); 
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        player.draw();
+        companion.draw();
+    }
+    
+    initialRender();
+
+</script>
+</body>
+</html>
